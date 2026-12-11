@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Agentlar ofisi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#120f20;--ink:#1c1830;--card:#1c1830;--line:#2e2750;--accent:#ffcf4a;--ok:#5be39a;--hot:#ff4d5e;--fg:#f4efff;--muted:#b9b2dd;--pixel:'Silkscreen',ui-monospace,monospace;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:720px;margin:0 auto;padding:16px 16px 40px}
+h1{font-family:var(--pixel);font-size:20px;margin:6px 0 2px;color:var(--accent);letter-spacing:.5px}
+.sub{color:var(--muted);font-size:13px;margin:0 0 12px}
+canvas{width:100%;height:auto;display:block;image-rendering:pixelated;border:3px solid var(--line);border-radius:10px;background:#201a3a;cursor:pointer}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+.card h2{font-family:var(--pixel);font-size:15px;margin:0 0 4px;color:var(--accent)}
+.muted{color:var(--muted);font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chip{font-family:var(--pixel);font-size:11px;padding:7px 10px;border-radius:999px;border:1px solid var(--line);background:#17132b;color:var(--muted);cursor:pointer}
+.chip.on{background:var(--accent);color:#1c1830;border-color:var(--accent)}
+textarea,input{width:100%;background:#120f20;color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;font-size:15px;resize:vertical}
+button.go{font-family:var(--pixel);font-size:13px;background:var(--accent);color:#1c1830;border:0;border-radius:10px;padding:12px 16px;cursor:pointer;margin-top:8px;width:100%}
+button.go:disabled{opacity:.5}
+.t{border-top:1px solid var(--line);padding:10px 0}
+.t:first-child{border-top:0}
+.pill{font-family:var(--pixel);font-size:10px;padding:3px 8px;border-radius:999px;display:inline-block}
+.p-kutmoqda{background:#3a3160;color:#d8ceff}.p-bajarilmoqda{background:#5a4a10;color:var(--accent)}.p-tayyor{background:#143b2a;color:var(--ok)}.p-xato{background:#4a1a22;color:var(--hot)}
+.t pre{white-space:pre-wrap;word-break:break-word;font:inherit;font-size:14px;margin:6px 0 0;color:#e7e1ff}
+.err{color:var(--hot);font-size:13px;margin-top:6px;min-height:1em}
+#gate{position:fixed;inset:0;background:var(--bg);display:none;align-items:center;justify-content:center;padding:24px;z-index:9}
+#gate .box{max-width:340px;width:100%}
+</style>
+</head>
+<body>
+<div id="gate"><div class="box card"><h2>Kirish kodi</h2><p class="muted">Ofis faqat egasi uchun.</p><input id="kod" type="password" autocomplete="off" placeholder="Kod"><div class="err" id="gerr"></div><button class="go" id="gbtn">Kirish</button></div></div>
+
+<div class="wrap">
+  <h1>AGENTLAR OFISI</h1>
+  <p class="sub" id="sub">Yuklanyapti…</p>
+  <canvas id="c" width="320" height="190"></canvas>
+
+  <div class="card" id="info"></div>
+
+  <div class="card">
+    <h2>Vazifa berish</h2>
+    <p class="muted" style="margin:0 0 8px">Vazifani <b>Ijrochi</b> agent oladi. U soatiga bir marta bazani tekshiradi, shuning uchun natija bir soatgacha kechikishi mumkin.</p>
+    <div class="chips" id="chips"></div>
+    <textarea id="mt" rows="3" maxlength="1500" placeholder="Masalan: ertangi post uchun 3 ta mavzu taklif qil" style="margin-top:10px"></textarea>
+    <div class="err" id="verr"></div>
+    <button class="go" id="send">YUBORISH</button>
+  </div>
+
+  <div class="card"><h2>Vazifalar</h2><div id="tasks"><span class="muted">Hali vazifa yo'q</span></div></div>
+</div>
+
+<script>
+const SB = "https://ljilvblrbdhdizvgqtyc.supabase.co";
+const ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxqaWx2YmxyYmRoZGl6dmdxdHljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI5MjIyNDMsImV4cCI6MjEwODQ5ODI0M30.1UDvNtCMBqmABpVlHI31iMIgtqvOVk0ODhmk1cs1Slc";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let key = ""; try { key = localStorage.getItem("ofis_key") || ""; } catch (e) {}
+let D = { agents: [], tasks: [] }, sel = "kontent", off = 0;
+
+async function rpc(fn, body) {
+  const r = await fetch(`${SB}/rest/v1/rpc/${fn}`, { method: "POST", headers: { apikey: ANON, Authorization: "Bearer " + ANON, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error("tarmoq " + r.status);
+  return r.json();
+}
+function ago(ts) {
+  if (!ts) return "hali ishlamagan";
+  const m = Math.round((Date.now() - new Date(ts)) / 60000);
+  if (m < 1) return "hozirgina";
+  if (m < 60) return m + " daqiqa oldin";
+  const h = Math.round(m / 60); if (h < 24) return h + " soat oldin";
+  return Math.round(h / 24) + " kun oldin";
+}
+const busyAgent = a => D.tasks.some(t => t.agent === a.id && t.holat === "bajarilmoqda") || (a.oxirgi_ish && Date.now() - new Date(a.oxirgi_ish) < 10 * 60000);
+const waiting = a => D.tasks.filter(t => t.agent === a.id && t.holat === "kutmoqda").length;
+
+async function load() {
+  try {
+    const r = await rpc("ofis_holat", { p_key: key });
+    if (r.error) { gate("Kod noto'g'ri"); return; }
+    D = r; off = Date.now() - new Date(r.now);
+    $("#gate").style.display = "none";
+    $("#sub").textContent = D.agents.filter(a => !a.toxtatilgan).length + " ta agent ishlayapti, " + D.tasks.filter(t => t.holat === "kutmoqda" || t.holat === "bajarilmoqda").length + " ta vazifa navbatda";
+    renderUI();
+  } catch (e) { $("#sub").textContent = "Ulanishda xato, qayta urinaman…"; }
+}
+function gate(msg) { $("#gate").style.display = "flex"; $("#gerr").textContent = msg || ""; }
+$("#gbtn").onclick = () => { key = $("#kod").value.trim(); try { localStorage.setItem("ofis_key", key); } catch (e) {} load(); };
+$("#kod").onkeydown = e => { if (e.key === "Enter") $("#gbtn").click(); };
+
+function renderUI() {
+  const a = D.agents.find(x => x.id === sel) || D.agents[0]; if (!a) return;
+  sel = a.id;
+  $("#chips").innerHTML = D.agents.map(x => `<button class="chip ${x.id === sel ? "on" : ""}" data-a="${x.id}">${esc(x.nom)}</button>`).join("");
+  $("#chips").querySelectorAll("[data-a]").forEach(b => b.onclick = () => { sel = b.dataset.a; renderUI(); });
+  const st = a.toxtatilgan ? "uxlayapti (to'xtatilgan)" : busyAgent(a) ? "yaqinda ishladi" : "stolida kutyapti";
+  $("#info").innerHTML = `<h2>${esc(a.nom)}</h2><div class="muted">${esc(a.rol)}</div>
+    <div style="margin-top:8px;font-size:14px"><b>Holat:</b> ${st}<br><b>Jadval:</b> ${esc(a.jadval)}<br><b>Oxirgi ish:</b> ${ago(a.oxirgi_ish)}${waiting(a) ? `<br><b>Kutayotgan vazifa:</b> ${waiting(a)}` : ""}</div>
+    ${a.oxirgi_natija ? `<div class="muted" style="margin-top:8px">${esc(a.oxirgi_natija)}</div>` : ""}`;
+  const nm = id => (D.agents.find(x => x.id === id) || {}).nom || id;
+  $("#tasks").innerHTML = D.tasks.length ? D.tasks.map(t => `<div class="t"><div class="row"><span class="pill p-${t.holat}">${t.holat.toUpperCase()}</span><span class="muted">${esc(nm(t.agent))} · ${ago(t.yaratilgan)}</span></div>
+    <pre>${esc(t.matn)}</pre>${t.natija ? `<details open><summary class="muted" style="margin-top:6px;cursor:pointer">Natija</summary><pre>${esc(t.natija)}</pre></details>` : ""}</div>`).join("") : '<span class="muted">Hali vazifa yo\'q</span>';
+}
+$("#send").onclick = async () => {
+  const m = $("#mt").value.trim(); $("#verr").textContent = "";
+  if (m.length < 3) { $("#verr").textContent = "Vazifani yozing"; return; }
+  $("#send").disabled = true;
+  try {
+    const r = await rpc("ofis_vazifa_qosh", { p_key: key, p_agent: sel, p_matn: m });
+    if (r.error === "kop") $("#verr").textContent = "Navbat to'la (20 ta). Biroz kuting.";
+    else if (r.error) $("#verr").textContent = "Yuborilmadi: " + r.error;
+    else { $("#mt").value = ""; await load(); }
+  } catch (e) { $("#verr").textContent = "Tarmoq xatosi"; }
+  $("#send").disabled = false;
+};
+
+// ---------- pixel ofis ----------
+const cv = $("#c"), g = cv.getContext("2d"); g.imageRendering = "pixelated";
+const COL = { kontent: "#ff8a4a", eslatma: "#4ac8ff", prava: "#7dff6b", ijrochi: "#c77dff", hisobot: "#8a8fa8" };
+const POS = { kontent: [30, 70], eslatma: [125, 70], prava: [220, 70], ijrochi: [75, 135], hisobot: [175, 135] };
+const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+
+function room() {
+  R(0, 0, 320, 190, "#2a2347"); // devor
+  R(0, 0, 320, 52, "#3a2f66"); R(0, 50, 320, 3, "#1c1830");
+  for (let x = 12; x < 320; x += 96) { R(x, 10, 40, 28, "#1c1830"); R(x + 2, 12, 36, 24, "#5fa8e8"); R(x + 19, 12, 2, 24, "#1c1830"); R(x + 2, 23, 36, 2, "#1c1830"); }
+  for (let y = 53; y < 190; y += 12) for (let x = 0; x < 320; x += 12) R(x, y, 12, 12, ((x + y) / 12) % 2 ? "#352c5c" : "#2e2650");
+  R(300, 150, 10, 14, "#6b3f1d"); R(296, 136, 18, 16, "#2f8f4a"); R(300, 130, 10, 10, "#3fb560");
+}
+function desk(id, i) {
+  const [x, y] = POS[id], a = D.agents.find(z => z.id === id) || {}, c = COL[id], t = Date.now() / 1000;
+  const sleeping = !!a.toxtatilgan, work = !sleeping && busyAgent(a), sel_ = id === sel;
+  if (sel_) { R(x - 22, y - 26, 62, 3, "#ffcf4a"); R(x - 22, y + 38, 62, 3, "#ffcf4a"); R(x - 22, y - 26, 3, 67, "#ffcf4a"); R(x + 37, y - 26, 3, 67, "#ffcf4a"); }
+  // robot (stol orqasida)
+  const bob = sleeping ? 2 : Math.round(Math.sin(t * 2 + i) * 1);
+  const hx = x + 5, hy = y - 22 + bob + (sleeping ? 4 : 0);
+  R(hx + 7, hy - 6, 2, 5, "#cfc7f5"); R(hx + 5, hy - 8, 6, 3, work ? "#ffcf4a" : "#cfc7f5"); // antenna
+  R(hx, hy, 16, 13, c); R(hx, hy, 16, 2, "#ffffff55"); // bosh
+  const blink = Math.floor(t * 1.4 + i * 3) % 7 === 0;
+  if (sleeping || blink) { R(hx + 3, hy + 5, 4, 1, "#120f20"); R(hx + 9, hy + 5, 4, 1, "#120f20"); }
+  else { R(hx + 3, hy + 4, 4, 4, "#120f20"); R(hx + 9, hy + 4, 4, 4, "#120f20"); R(hx + 4, hy + 5, 2, 2, "#fff"); R(hx + 10, hy + 5, 2, 2, "#fff"); }
+  R(hx + 5, hy + 10, 6, 1, "#120f20");
+  R(hx + 2, hy + 13, 12, 7, c); R(hx + 2, hy + 13, 12, 2, "#00000033"); // tana
+  // stol
+  R(x - 14, y + 8, 56, 5, "#9a6a3a"); R(x - 14, y + 13, 56, 3, "#6b4423"); R(x - 12, y + 16, 3, 16, "#6b4423"); R(x + 37, y + 16, 3, 16, "#6b4423");
+  // monitor
+  R(x + 6, y - 1, 24, 17, "#120f20"); R(x + 8, y + 1, 20, 12, work ? (Math.floor(t * 3) % 2 ? "#5be39a" : "#2f8f6a") : sleeping ? "#1c1830" : "#2b5d8f"); R(x + 15, y + 16, 6, 3, "#120f20");
+  if (work) for (let k = 0; k < 3; k++) R(x + 10, y + 3 + k * 3, 6 + ((Math.floor(t * 4) + k * 2) % 9), 1, "#ffffffaa");
+  // qo'llar
+  if (work) { const m = Math.floor(t * 6) % 2; R(hx - 2, y + 7 - m, 4, 3, c); R(hx + 14, y + 7 - (1 - m), 4, 3, c); }
+  // belgi
+  if (sleeping) { g.fillStyle = "#fff"; g.font = "bold 8px monospace"; const o = Math.floor(t * 1.2) % 3; g.fillText("z", hx + 18, hy - 2 - o * 2); g.fillText("Z", hx + 24, hy - 8 - o * 2); }
+  else if (waiting(a)) { R(hx + 17, hy - 12, 11, 11, "#fff"); g.fillStyle = "#120f20"; g.font = "bold 9px monospace"; g.fillText(waiting(a) > 9 ? "9+" : String(waiting(a)), hx + 19, hy - 3); }
+  else if (work) { R(hx + 17, hy - 10, 9, 8, "#5be39a"); g.fillStyle = "#120f20"; g.font = "bold 8px monospace"; g.fillText("✓", hx + 18, hy - 3); }
+  // ism
+  g.fillStyle = "#f4efff"; g.font = "7px monospace"; g.fillText((a.nom || id).toUpperCase(), x - 12, y + 47);
+}
+function frame() { room(); Object.keys(POS).forEach((id, i) => desk(id, i)); requestAnimationFrame(frame); }
+cv.addEventListener("click", e => {
+  const r = cv.getBoundingClientRect(), mx = (e.clientX - r.left) / r.width * 320, my = (e.clientY - r.top) / r.height * 190;
+  let best = null, bd = 1e9;
+  for (const id in POS) { const [x, y] = POS[id], d = Math.hypot(mx - (x + 14), my - (y + 8)); if (d < bd) { bd = d; best = id; } }
+  if (best && bd < 40) { sel = best; renderUI(); }
+});
+frame();
+if (key) load(); else gate("");
+setInterval(() => { if (key) load(); }, 20000);
+</script>
+</body>
+</html>
