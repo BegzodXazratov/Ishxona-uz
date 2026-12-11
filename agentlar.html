@@ -41,7 +41,7 @@ button.go:disabled{opacity:.5}
 <div class="wrap">
   <h1>AGENTLAR OFISI</h1>
   <p class="sub" id="sub">Yuklanyapti…</p>
-  <canvas id="c" width="320" height="190"></canvas>
+  <canvas id="c" width="176" height="138"></canvas>
 
   <div class="card" id="info"></div>
 
@@ -121,53 +121,51 @@ $("#send").onclick = async () => {
   $("#send").disabled = false;
 };
 
-// ---------- pixel ofis ----------
-const cv = $("#c"), g = cv.getContext("2d"); g.imageRendering = "pixelated";
-const COL = { kontent: "#ff8a4a", eslatma: "#4ac8ff", prava: "#7dff6b", ijrochi: "#c77dff", hisobot: "#8a8fa8" };
-const POS = { kontent: [30, 70], eslatma: [125, 70], prava: [220, 70], ijrochi: [75, 135], hisobot: [175, 135] };
+// ---------- pixel ofis (Pixel Agents MIT + MetroCity CC0 spraytlari, CREDITS.md) ----------
+const cv = $("#c"), g = cv.getContext("2d"); g.imageSmoothingEnabled = false;
+const W = 176, H = 138;
+cv.width = W; cv.height = H;
+const CH = { kontent: 3, eslatma: 13, prava: 25, ijrochi: 12, hisobot: 32 };
+const POS = { kontent: [4, 52], eslatma: [64, 52], prava: [124, 52], ijrochi: [34, 98], hisobot: [94, 98] };
+const IM = {};
+const NAMES = ["DESK_FRONT", "PC_BACK", "LARGE_PLANT", "BOOKSHELF", "DOUBLE_BOOKSHELF", "WHITEBOARD", "CLOCK", "LARGE_PAINTING", "COFFEE", "SMALL_PAINTING"];
+NAMES.forEach(n => { const i = new Image(); i.src = "assets/ofis/" + n + ".png"; IM[n] = i; });
+Object.values(CH).forEach(n => { const i = new Image(); i.src = "assets/ofis/ch" + n + ".png"; IM["ch" + n] = i; });
 const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+const draw = (k, x, y) => { const i = IM[k]; if (i && i.complete && i.naturalWidth) g.drawImage(i, Math.round(x), Math.round(y)); };
 
 function room() {
-  R(0, 0, 320, 190, "#2a2347"); // devor
-  R(0, 0, 320, 52, "#3a2f66"); R(0, 50, 320, 3, "#1c1830");
-  for (let x = 12; x < 320; x += 96) { R(x, 10, 40, 28, "#1c1830"); R(x + 2, 12, 36, 24, "#5fa8e8"); R(x + 19, 12, 2, 24, "#1c1830"); R(x + 2, 23, 36, 2, "#1c1830"); }
-  for (let y = 53; y < 190; y += 12) for (let x = 0; x < 320; x += 12) R(x, y, 12, 12, ((x + y) / 12) % 2 ? "#352c5c" : "#2e2650");
-  R(300, 150, 10, 14, "#6b3f1d"); R(296, 136, 18, 16, "#2f8f4a"); R(300, 130, 10, 10, "#3fb560");
+  R(0, 0, W, 42, "#4a3b7a"); R(0, 40, W, 3, "#2a2147");
+  for (let x = 0; x < W; x += 16) R(x, 0, 1, 40, "#43366f");
+  for (let y = 43; y < H; y += 12) for (let x = 0; x < W; x += 12) R(x, y, 12, 12, ((x + y) / 12) % 2 ? "#6a5a96" : "#62528e");
+  draw("WHITEBOARD", 6, 6); draw("CLOCK", 52, 6); draw("LARGE_PAINTING", 74, 6); draw("DOUBLE_BOOKSHELF", 112, 8); draw("SMALL_PAINTING", 152, 4);
+  draw("LARGE_PLANT", 150, 92); draw("COFFEE", 6, 116);
 }
 function desk(id, i) {
-  const [x, y] = POS[id], a = D.agents.find(z => z.id === id) || {}, c = COL[id], t = Date.now() / 1000;
-  const sleeping = !!a.toxtatilgan, work = !sleeping && busyAgent(a), sel_ = id === sel;
-  if (sel_) { R(x - 22, y - 26, 62, 3, "#ffcf4a"); R(x - 22, y + 38, 62, 3, "#ffcf4a"); R(x - 22, y - 26, 3, 67, "#ffcf4a"); R(x + 37, y - 26, 3, 67, "#ffcf4a"); }
-  // robot (stol orqasida)
-  const bob = sleeping ? 2 : Math.round(Math.sin(t * 2 + i) * 1);
-  const hx = x + 5, hy = y - 22 + bob + (sleeping ? 4 : 0);
-  R(hx + 7, hy - 6, 2, 5, "#cfc7f5"); R(hx + 5, hy - 8, 6, 3, work ? "#ffcf4a" : "#cfc7f5"); // antenna
-  R(hx, hy, 16, 13, c); R(hx, hy, 16, 2, "#ffffff55"); // bosh
-  const blink = Math.floor(t * 1.4 + i * 3) % 7 === 0;
-  if (sleeping || blink) { R(hx + 3, hy + 5, 4, 1, "#120f20"); R(hx + 9, hy + 5, 4, 1, "#120f20"); }
-  else { R(hx + 3, hy + 4, 4, 4, "#120f20"); R(hx + 9, hy + 4, 4, 4, "#120f20"); R(hx + 4, hy + 5, 2, 2, "#fff"); R(hx + 10, hy + 5, 2, 2, "#fff"); }
-  R(hx + 5, hy + 10, 6, 1, "#120f20");
-  R(hx + 2, hy + 13, 12, 7, c); R(hx + 2, hy + 13, 12, 2, "#00000033"); // tana
-  // stol
-  R(x - 14, y + 8, 56, 5, "#9a6a3a"); R(x - 14, y + 13, 56, 3, "#6b4423"); R(x - 12, y + 16, 3, 16, "#6b4423"); R(x + 37, y + 16, 3, 16, "#6b4423");
-  // monitor
-  R(x + 6, y - 1, 24, 17, "#120f20"); R(x + 8, y + 1, 20, 12, work ? (Math.floor(t * 3) % 2 ? "#5be39a" : "#2f8f6a") : sleeping ? "#1c1830" : "#2b5d8f"); R(x + 15, y + 16, 6, 3, "#120f20");
-  if (work) for (let k = 0; k < 3; k++) R(x + 10, y + 3 + k * 3, 6 + ((Math.floor(t * 4) + k * 2) % 9), 1, "#ffffffaa");
-  // qo'llar
-  if (work) { const m = Math.floor(t * 6) % 2; R(hx - 2, y + 7 - m, 4, 3, c); R(hx + 14, y + 7 - (1 - m), 4, 3, c); }
-  // belgi
-  if (sleeping) { g.fillStyle = "#fff"; g.font = "bold 8px monospace"; const o = Math.floor(t * 1.2) % 3; g.fillText("z", hx + 18, hy - 2 - o * 2); g.fillText("Z", hx + 24, hy - 8 - o * 2); }
-  else if (waiting(a)) { R(hx + 17, hy - 12, 11, 11, "#fff"); g.fillStyle = "#120f20"; g.font = "bold 9px monospace"; g.fillText(waiting(a) > 9 ? "9+" : String(waiting(a)), hx + 19, hy - 3); }
-  else if (work) { R(hx + 17, hy - 10, 9, 8, "#5be39a"); g.fillStyle = "#120f20"; g.font = "bold 8px monospace"; g.fillText("✓", hx + 18, hy - 3); }
-  // ism
-  g.fillStyle = "#f4efff"; g.font = "7px monospace"; g.fillText((a.nom || id).toUpperCase(), x - 12, y + 47);
+  const [x, y] = POS[id], a = D.agents.find(z => z.id === id) || {}, t = Date.now() / 1000;
+  const sleeping = !!a.toxtatilgan, work = !sleeping && busyAgent(a), on = id === sel;
+  if (on) { R(x - 2, y - 22, 52, 1, "#ffcf4a"); R(x - 2, y + 32, 52, 1, "#ffcf4a"); R(x - 2, y - 22, 1, 55, "#ffcf4a"); R(x + 49, y - 22, 1, 55, "#ffcf4a"); }
+  // xodim
+  const sheet = IM["ch" + CH[id]];
+  if (sheet && sheet.complete && sheet.naturalWidth) {
+    const fr = sleeping ? 3 : work ? 3 + (Math.floor(t * 4 + i) % 2) : 1;
+    g.drawImage(sheet, fr * 16, 0, 16, 32, x + 20, y - 18 + (sleeping ? 3 : 0), 16, 32);
+  }
+  draw("DESK_FRONT", x, y);
+  draw("PC_BACK", x + 3, y - 14);
+  // belgilar
+  const bx = x + 40, by = y - 22;
+  if (sleeping) { g.fillStyle = "#fff"; g.font = "bold 6px monospace"; const o = Math.floor(t * 1.2) % 3; g.fillText("z", bx - 2, by + 8 - o); g.fillText("Z", bx + 3, by + 3 - o); }
+  else if (waiting(a)) { R(bx - 1, by, 9, 9, "#fff"); g.fillStyle = "#120f20"; g.font = "bold 7px monospace"; g.fillText(waiting(a) > 9 ? "+" : String(waiting(a)), bx + 2, by + 7); }
+  else if (work) { R(bx - 1, by, 9, 9, "#5be39a"); R(bx + 1, by + 4, 2, 2, "#120f20"); R(bx + 3, by + 5, 2, 2, "#120f20"); R(bx + 5, by + 2, 2, 4, "#120f20"); }
+  g.fillStyle = "#3a2410"; g.font = "bold 6px monospace"; const nm_ = (a.nom || id).toUpperCase(); g.fillText(nm_, x + 24 - Math.round(g.measureText(nm_).width / 2), y + 10);
 }
 function frame() { room(); Object.keys(POS).forEach((id, i) => desk(id, i)); requestAnimationFrame(frame); }
 cv.addEventListener("click", e => {
-  const r = cv.getBoundingClientRect(), mx = (e.clientX - r.left) / r.width * 320, my = (e.clientY - r.top) / r.height * 190;
+  const r = cv.getBoundingClientRect(), mx = (e.clientX - r.left) / r.width * W, my = (e.clientY - r.top) / r.height * H;
   let best = null, bd = 1e9;
-  for (const id in POS) { const [x, y] = POS[id], d = Math.hypot(mx - (x + 14), my - (y + 8)); if (d < bd) { bd = d; best = id; } }
-  if (best && bd < 40) { sel = best; renderUI(); }
+  for (const id in POS) { const [x, y] = POS[id], d = Math.hypot(mx - (x + 24), my - (y + 8)); if (d < bd) { bd = d; best = id; } }
+  if (best && bd < 34) { sel = best; renderUI(); }
 });
 frame();
 if (key) load(); else gate("");
