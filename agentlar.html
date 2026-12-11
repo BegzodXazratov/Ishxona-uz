@@ -100,7 +100,7 @@ function renderUI() {
   sel = a.id;
   $("#chips").innerHTML = D.agents.map(x => `<button class="chip ${x.id === sel ? "on" : ""}" data-a="${x.id}">${esc(x.nom)}</button>`).join("");
   $("#chips").querySelectorAll("[data-a]").forEach(b => b.onclick = () => { sel = b.dataset.a; renderUI(); });
-  const st = a.toxtatilgan ? "uxlayapti (to'xtatilgan)" : busyAgent(a) ? "yaqinda ishladi" : "stolida kutyapti";
+  const st = a.toxtatilgan ? "uxlayapti (to'xtatilgan)" : busyAgent(a) ? "yaqinda ishladi" : "dam olyapti (choy, o'yin yoki kino)";
   $("#info").innerHTML = `<h2>${esc(a.nom)}</h2><div class="muted">${esc(a.rol)}</div>
     <div style="margin-top:8px;font-size:14px"><b>Holat:</b> ${st}<br><b>Jadval:</b> ${esc(a.jadval)}<br><b>Oxirgi ish:</b> ${ago(a.oxirgi_ish)}${waiting(a) ? `<br><b>Kutayotgan vazifa:</b> ${waiting(a)}` : ""}</div>
     ${a.oxirgi_natija ? `<div class="muted" style="margin-top:8px">${esc(a.oxirgi_natija)}</div>` : ""}`;
@@ -144,11 +144,12 @@ function room() {
 function desk(id, i) {
   const [x, y] = POS[id], a = D.agents.find(z => z.id === id) || {}, t = Date.now() / 1000;
   const sleeping = !!a.toxtatilgan, work = !sleeping && busyAgent(a), on = id === sel;
+  const brk = (sleeping || work) ? -1 : Math.floor(t / 14 + i * 1.7) % 3; // 0 choy, 1 o'yin, 2 kino
   if (on) { R(x - 2, y - 22, 52, 1, "#ffcf4a"); R(x - 2, y + 32, 52, 1, "#ffcf4a"); R(x - 2, y - 22, 1, 55, "#ffcf4a"); R(x + 49, y - 22, 1, 55, "#ffcf4a"); }
   // xodim
   const sheet = IM["ch" + CH[id]];
   if (sheet && sheet.complete && sheet.naturalWidth) {
-    const fr = sleeping ? 3 : work ? 3 + (Math.floor(t * 4 + i) % 2) : 1;
+    const fr = sleeping ? 3 : work ? 3 + (Math.floor(t * 4 + i) % 2) : brk === 0 ? 5 + (Math.floor(t * 1.2 + i) % 2) : brk === 1 ? 3 + (Math.floor(t * 8 + i) % 2) : 1;
     g.drawImage(sheet, fr * 16, 0, 16, 32, x + 20, y - 18 + (sleeping ? 3 : 0), 16, 32);
   }
   draw("DESK_FRONT", x, y);
@@ -156,7 +157,8 @@ function desk(id, i) {
   // belgilar
   const bx = x + 40, by = y - 22;
   if (sleeping) { g.fillStyle = "#fff"; g.font = "bold 6px monospace"; const o = Math.floor(t * 1.2) % 3; g.fillText("z", bx - 2, by + 8 - o); g.fillText("Z", bx + 3, by + 3 - o); }
-  else if (waiting(a)) { R(bx - 1, by, 9, 9, "#fff"); g.fillStyle = "#120f20"; g.font = "bold 7px monospace"; g.fillText(waiting(a) > 9 ? "+" : String(waiting(a)), bx + 2, by + 7); }
+  else if (waiting(a) && brk < 0) { R(bx - 1, by, 9, 9, "#fff"); g.fillStyle = "#120f20"; g.font = "bold 7px monospace"; g.fillText(waiting(a) > 9 ? "+" : String(waiting(a)), bx + 2, by + 7); }
+  else if (brk >= 0) { R(bx - 3, by - 1, 13, 11, "#fff"); g.font = "8px sans-serif"; g.fillStyle = "#000"; g.fillText(["\u2615", "\ud83c\udfae", "\ud83c\udfac"][brk], bx - 2, by + 8); }
   else if (work) { R(bx - 1, by, 9, 9, "#5be39a"); R(bx + 1, by + 4, 2, 2, "#120f20"); R(bx + 3, by + 5, 2, 2, "#120f20"); R(bx + 5, by + 2, 2, 4, "#120f20"); }
   g.fillStyle = "#3a2410"; g.font = "bold 6px monospace"; const nm_ = (a.nom || id).toUpperCase(); g.fillText(nm_, x + 24 - Math.round(g.measureText(nm_).width / 2), y + 10);
 }
