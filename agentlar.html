@@ -41,7 +41,7 @@ button.go:disabled{opacity:.5}
 <div class="wrap">
   <h1>AGENTLAR OFISI</h1>
   <p class="sub" id="sub">Yuklanyapti…</p>
-  <canvas id="c" width="176" height="138"></canvas>
+  <canvas id="c" width="528" height="414"></canvas>
 
   <div class="card" id="info"></div>
 
@@ -121,18 +121,68 @@ $("#send").onclick = async () => {
   $("#send").disabled = false;
 };
 
-// ---------- pixel ofis (Pixel Agents MIT + MetroCity CC0 spraytlari, CREDITS.md) ----------
-const cv = $("#c"), g = cv.getContext("2d"); g.imageSmoothingEnabled = false;
-const W = 176, H = 138;
-cv.width = W; cv.height = H;
-const CH = { kontent: 3, eslatma: 13, prava: 25, ijrochi: 12, hisobot: 32 };
+// ---------- ofis: o'zimizning hayvon qahramonlar (original) + Pixel Agents mebellari (MIT, CREDITS.md) ----------
+const cv = $("#c"), g = cv.getContext("2d");
+const W = 176, H = 138, SC = 3;
+cv.width = W * SC; cv.height = H * SC;
 const POS = { kontent: [4, 52], eslatma: [64, 52], prava: [124, 52], ijrochi: [34, 98], hisobot: [94, 98] };
 const IM = {};
-const NAMES = ["DESK_FRONT", "PC_BACK", "LARGE_PLANT", "BOOKSHELF", "DOUBLE_BOOKSHELF", "WHITEBOARD", "CLOCK", "LARGE_PAINTING", "COFFEE", "SMALL_PAINTING"];
-NAMES.forEach(n => { const i = new Image(); i.src = "assets/ofis/" + n + ".png"; IM[n] = i; });
-Object.values(CH).forEach(n => { const i = new Image(); i.src = "assets/ofis/ch" + n + ".png"; IM["ch" + n] = i; });
+["DESK_FRONT", "PC_BACK", "LARGE_PLANT", "DOUBLE_BOOKSHELF", "WHITEBOARD", "CLOCK", "LARGE_PAINTING", "COFFEE", "SMALL_PAINTING"].forEach(n => { const i = new Image(); i.src = "assets/ofis/" + n + ".png"; IM[n] = i; });
 const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
-const draw = (k, x, y) => { const i = IM[k]; if (i && i.complete && i.naturalWidth) g.drawImage(i, Math.round(x), Math.round(y)); };
+const draw = (k, x, y) => { const i = IM[k]; if (i && i.complete && i.naturalWidth) { g.imageSmoothingEnabled = false; g.drawImage(i, Math.round(x), Math.round(y)); } };
+
+// --- qahramonlar (SVG, 72x68) ---
+const E = (cx, cy, rx, ry, f, x = "") => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${f}" ${x}/>`;
+const P = (d, f, x = "") => `<path d="${d}" fill="${f}" ${x}/>`;
+function eyes(pose, o = {}) {
+  const ey = o.y || 26, xs = o.xs || [28, 44], rx = o.rx || 4.6, ry = o.ry || 5.6;
+  if (pose === "sleep") return xs.map(x => `<path d="M${x - 4} ${ey + 1} Q${x} ${ey + 5} ${x + 4} ${ey + 1}" stroke="#2a1a2e" stroke-width="1.8" fill="none" stroke-linecap="round"/>`).join("");
+  const sq = pose === "game";
+  return xs.map(x => E(x, ey, rx, sq ? ry * .7 : ry, "#fff") + E(x + .6, ey + (pose.startsWith("type") ? 1.6 : .6), 2.9, sq ? 2.2 : 3.2, "#2a1a2e") + E(x + 1.6, ey - 1, 1.1, 1.1, "#fff")).join("");
+}
+function paws(pose, c, pc) {
+  const dn = pose === "typeA" ? 0 : 3, dn2 = pose === "typeB" ? 0 : 3;
+  let s = "";
+  if (pose === "typeA" || pose === "typeB") s += E(25, 61 + dn, 5, 4, pc) + E(47, 61 + dn2, 5, 4, pc);
+  else if (pose === "tea") s += E(16, 60, 5, 4, pc) + E(46, 52, 5, 4, pc) + `<rect x="46" y="44" width="10" height="11" rx="2" fill="#fff" stroke="#b9a" stroke-width=".8"/><path d="M56 47 q4 1 0 5" stroke="#b9a" stroke-width="1.2" fill="none"/><path d="M49 41 q-2 -3 0 -6 M53 41 q-2 -3 0 -6" stroke="#fff" stroke-width="1" fill="none" opacity=".8"/>` + E(46, 52, 5, 4, pc);
+  else if (pose === "game") s += `<rect x="24" y="53" width="24" height="10" rx="5" fill="#2b2f4a"/><circle cx="31" cy="58" r="2" fill="#7fd0ff"/><circle cx="42" cy="56" r="1.4" fill="#ff6b81"/><circle cx="45" cy="59" r="1.4" fill="#ffd166"/>` + E(26, 60, 4.5, 4, pc) + E(46, 60, 4.5, 4, pc);
+  else if (pose === "movie") s += `<path d="M24 60 L27 50 L45 50 L48 60 Z" fill="#fff"/><path d="M27 50 L29 60 M33 50 L34 60 M39 50 L38 60 M45 50 L43 60" stroke="#e5384f" stroke-width="2.2"/>` + [28, 33, 38, 43].map(x => `<circle cx="${x}" cy="49" r="3.3" fill="#fff4c9"/>`).join("") + E(24, 59, 4.5, 4, pc) + E(48, 59, 4.5, 4, pc);
+  else s += E(18, 62, 5, 4, pc) + E(54, 62, 5, 4, pc);
+  return s;
+}
+const SPEC = {
+  kontent: { // tulki: yozuvchi
+    back: (c) => P("M12 18 L18 1 L31 13Z", c.a) + P("M60 18 L54 1 L41 13Z", c.a) + P("M16 15 L19 6 L26 12Z", c.d) + P("M56 15 L53 6 L46 12Z", c.d),
+    body: (c) => E(36, 64, 23, 18, c.a) + E(36, 64, 10, 13, "#fff4e0"),
+    head: (c, pose) => E(36, 28, 22, 18.5, c.a) + P("M14 32 Q36 48 58 32 Q50 40 36 41 Q22 40 14 32Z", "#fff4e0") + eyes(pose) + E(36, 33, 3.6, 2.6, "#2a1a2e") + `<path d="M36 35 v3 M32 38 q4 3 8 0" stroke="#2a1a2e" stroke-width="1.2" fill="none" stroke-linecap="round"/>` + `<path d="M50 9 L60 2" stroke="#ffd23f" stroke-width="3" stroke-linecap="round"/><path d="M58.5 3 L60 2" stroke="#c0392b" stroke-width="3" stroke-linecap="round"/>`,
+    c: { a: "#f08a2c", d: "#8a3d12", p: "#f08a2c" } },
+  eslatma: { // boyqush: eslatuvchi
+    back: (c) => P("M13 20 L16 3 L28 12Z", c.d) + P("M59 20 L56 3 L44 12Z", c.d),
+    body: (c) => E(36, 52, 25, 24, c.a) + E(36, 58, 13, 14, "#e8d3a8") + [52, 58, 64].map(y => `<path d="M30 ${y} q3 3 6 0 q3 3 6 0" stroke="#c4a56f" stroke-width="1.3" fill="none"/>`).join("") + E(10, 54, 6, 15, c.d) + E(62, 54, 6, 15, c.d) + `<circle cx="36" cy="66" r="4.5" fill="#ffd23f" stroke="#c9a000" stroke-width=".8"/><path d="M36 63 v3 l2 1" stroke="#7a5a00" stroke-width="1" fill="none"/>`,
+    head: (c, pose) => E(36, 26, 23, 19, c.a) + E(26, 26, 10.5, 10.5, "#f1e2bd") + E(46, 26, 10.5, 10.5, "#f1e2bd") + eyes(pose, { xs: [26, 46], rx: 6, ry: 6.6 }) + P("M32.5 31 L39.5 31 L36 38Z", "#f4a300"),
+    c: { a: "#8d5a3b", d: "#5e3a22", p: "#8d5a3b" } },
+  prava: { // tipratikan: haydovchi
+    back: (c) => P("M8 30 Q9 -4 36 -2 Q63 -4 64 30 L58 22 L60 30 L53 21 L54 29 L46 18 L36 17 L26 18 L18 29 L19 21 L12 30 L14 22Z", c.d),
+    body: (c) => E(36, 64, 22, 17, "#d9b38c") + P("M18 56 Q36 50 54 56 L56 70 L16 70Z", "#2f80ed"),
+    head: (c, pose) => E(36, 30, 18, 15, "#e6c39a") + eyes(pose, { y: 29, xs: [29, 43], rx: 4, ry: 5 }) + E(36, 36, 3.2, 2.4, "#2a1a2e") + `<path d="M32 39 q4 3 8 0" stroke="#2a1a2e" stroke-width="1.2" fill="none" stroke-linecap="round"/>` + P("M16 17 Q36 -2 56 17Z", "#2f80ed") + `<rect x="14" y="16" width="44" height="4" rx="2" fill="#1d5fb8"/><rect x="40" y="15" width="22" height="4" rx="2" fill="#1d5fb8"/>` + E(36, 8, 3, 3, "#ffd23f"),
+    c: { a: "#e6c39a", d: "#5b3a22", p: "#e6c39a" } },
+  ijrochi: { // enot: usta
+    back: (c) => P("M12 18 L16 4 L30 14Z", c.a) + P("M60 18 L56 4 L42 14Z", c.a) + P("M16 16 L18 9 L25 13Z", c.d) + P("M56 16 L54 9 L47 13Z", c.d),
+    body: (c) => E(36, 64, 23, 18, c.a) + `<rect x="14" y="60" width="44" height="6" fill="#8b5a2b"/><rect x="32" y="59" width="8" height="8" rx="1.5" fill="#ffd23f"/>` + E(36, 70, 9, 6, "#d9d9e3"),
+    head: (c, pose) => E(36, 29, 22, 17.5, c.a) + E(36, 36, 11, 8, "#f2f2f8") + `<path d="M13 24 Q36 20 59 24 Q58 36 47 34 Q36 30 25 34 Q14 36 13 24Z" fill="#2a2a38"/>` + eyes(pose, { y: 27, xs: [27, 45], rx: 4.2, ry: 4.8 }) + E(36, 34, 3.4, 2.5, "#2a1a2e") + `<path d="M32 38 q4 3 8 0" stroke="#2a1a2e" stroke-width="1.2" fill="none" stroke-linecap="round"/>` + P("M16 15 Q36 -4 56 15Z", "#ffc61a") + `<rect x="12" y="14" width="48" height="4.5" rx="2.2" fill="#e6a800"/><rect x="32" y="3" width="8" height="8" rx="1" fill="#e6a800"/>`,
+    c: { a: "#8f96a8", d: "#4a4f60", p: "#8f96a8" } },
+  hisobot: { // mushuk: hisobchi
+    back: (c) => P("M13 20 L15 3 L29 13Z", c.a) + P("M59 20 L57 3 L43 13Z", c.a) + P("M17 16 L18 8 L25 13Z", "#f4a6b8") + P("M55 16 L54 8 L47 13Z", "#f4a6b8"),
+    body: (c) => E(36, 64, 22, 18, c.a) + P("M32 52 L40 52 L42 70 L30 70Z", "#e5384f"),
+    head: (c, pose) => E(36, 28, 22, 18, c.a) + `<path d="M30 12 v6 M36 11 v7 M42 12 v6" stroke="#6b7186" stroke-width="2" stroke-linecap="round"/>` + E(36, 36, 11, 7.5, "#eceef5") + eyes(pose) + (pose === "sleep" ? "" : `<circle cx="28" cy="26" r="7.5" fill="none" stroke="#2a2a38" stroke-width="1.5"/><circle cx="44" cy="26" r="7.5" fill="none" stroke="#2a2a38" stroke-width="1.5"/><path d="M35.5 26 h1" stroke="#2a2a38" stroke-width="1.5"/>`) + P("M33.5 32 L38.5 32 L36 35.5Z", "#f08aa0") + `<path d="M12 33 l9 2 M12 38 l9 -1 M60 33 l-9 2 M60 38 l-9 -1" stroke="#fff" stroke-width="1" opacity=".85"/>`,
+    c: { a: "#9aa0b4", d: "#6b7186", p: "#9aa0b4" } },
+};
+const CIMG = {};
+function charImg(kind, pose) {
+  const k = kind + pose; if (CIMG[k]) return CIMG[k];
+  const S = SPEC[kind], svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 70" width="216" height="210">${S.back(S.c)}${S.body(S.c)}${S.head(S.c, pose)}${paws(pose, S.c.a, S.c.p)}</svg>`;
+  const i = new Image(); i.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); return (CIMG[k] = i);
+}
 
 function room() {
   R(0, 0, W, 42, "#4a3b7a"); R(0, 40, W, 3, "#2a2147");
@@ -145,24 +195,21 @@ function desk(id, i) {
   const [x, y] = POS[id], a = D.agents.find(z => z.id === id) || {}, t = Date.now() / 1000;
   const sleeping = !!a.toxtatilgan, work = !sleeping && busyAgent(a), on = id === sel;
   const brk = (sleeping || work) ? -1 : Math.floor(t / 14 + i * 1.7) % 3; // 0 choy, 1 o'yin, 2 kino
-  if (on) { R(x - 2, y - 22, 52, 1, "#ffcf4a"); R(x - 2, y + 32, 52, 1, "#ffcf4a"); R(x - 2, y - 22, 1, 55, "#ffcf4a"); R(x + 49, y - 22, 1, 55, "#ffcf4a"); }
-  // xodim
-  const sheet = IM["ch" + CH[id]];
-  if (sheet && sheet.complete && sheet.naturalWidth) {
-    const fr = sleeping ? 3 : work ? 3 + (Math.floor(t * 4 + i) % 2) : brk === 0 ? 5 + (Math.floor(t * 1.2 + i) % 2) : brk === 1 ? 3 + (Math.floor(t * 8 + i) % 2) : 1;
-    g.drawImage(sheet, fr * 16, 0, 16, 32, x + 20, y - 18 + (sleeping ? 3 : 0), 16, 32);
-  }
+  if (on) { R(x - 2, y - 24, 52, 1, "#ffcf4a"); R(x - 2, y + 32, 52, 1, "#ffcf4a"); R(x - 2, y - 24, 1, 57, "#ffcf4a"); R(x + 49, y - 24, 1, 57, "#ffcf4a"); }
+  const pose = sleeping ? "sleep" : work ? (Math.floor(t * 4 + i) % 2 ? "typeA" : "typeB") : ["tea", "game", "movie"][brk];
+  const im = charImg(id, pose), bob = sleeping ? 2 : work ? 0 : Math.round(Math.sin(t * 2 + i));
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+  if (im.complete && im.naturalWidth) g.drawImage(im, x + 20, y - 21 + bob, 26, 25.3);
   draw("DESK_FRONT", x, y);
-  draw("PC_BACK", x + 3, y - 14);
-  // belgilar
-  const bx = x + 40, by = y - 22;
+  draw("PC_BACK", x - 2, y - 13);
+  const bx = x + 42, by = y - 24;
   if (sleeping) { g.fillStyle = "#fff"; g.font = "bold 6px monospace"; const o = Math.floor(t * 1.2) % 3; g.fillText("z", bx - 2, by + 8 - o); g.fillText("Z", bx + 3, by + 3 - o); }
   else if (waiting(a) && brk < 0) { R(bx - 1, by, 9, 9, "#fff"); g.fillStyle = "#120f20"; g.font = "bold 7px monospace"; g.fillText(waiting(a) > 9 ? "+" : String(waiting(a)), bx + 2, by + 7); }
-  else if (brk >= 0) { R(bx - 3, by - 1, 13, 11, "#fff"); g.font = "8px sans-serif"; g.fillStyle = "#000"; g.fillText(["\u2615", "\ud83c\udfae", "\ud83c\udfac"][brk], bx - 2, by + 8); }
+  else if (brk >= 0) { R(bx - 3, by - 1, 13, 11, "#fff"); g.font = "8px sans-serif"; g.fillStyle = "#000"; g.fillText(["☕", "🎮", "🎬"][brk], bx - 2, by + 8); }
   else if (work) { R(bx - 1, by, 9, 9, "#5be39a"); R(bx + 1, by + 4, 2, 2, "#120f20"); R(bx + 3, by + 5, 2, 2, "#120f20"); R(bx + 5, by + 2, 2, 4, "#120f20"); }
   g.fillStyle = "#3a2410"; g.font = "bold 6px monospace"; const nm_ = (a.nom || id).toUpperCase(); g.fillText(nm_, x + 24 - Math.round(g.measureText(nm_).width / 2), y + 10);
 }
-function frame() { room(); Object.keys(POS).forEach((id, i) => desk(id, i)); requestAnimationFrame(frame); }
+function frame() { g.setTransform(SC, 0, 0, SC, 0, 0); room(); Object.keys(POS).forEach((id, i) => desk(id, i)); requestAnimationFrame(frame); }
 cv.addEventListener("click", e => {
   const r = cv.getBoundingClientRect(), mx = (e.clientX - r.left) / r.width * W, my = (e.clientY - r.top) / r.height * H;
   let best = null, bd = 1e9;
